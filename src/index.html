@@ -1,0 +1,439 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta http-equiv="Content-Security-Policy"
+      content="default-src 'self' blob: data:; media-src 'self' blob: data:; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src *;" />
+<title>FocusShot 焦点录屏</title>
+<link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+<div class="app">
+
+  <!-- ============ 顶栏 ============ -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark"><img class="brand-logo" src="../build/icon.png" alt="FocusShot"></div>
+      <div class="brand-text"><strong>FocusShot</strong><span>焦点录屏</span></div>
+    </div>
+    <nav class="tabs" id="tabs">
+      <button class="tab active" data-view="record">录制</button>
+      <button class="tab" data-view="editor">编辑</button>
+    </nav>
+    <div class="top-actions">
+      <button class="btn ghost" id="btn-projects">项目</button>
+      <button class="icon-btn help-btn" id="btn-help" title="帮助 · 怎么录、怎么剪辑、快捷键">?</button>
+      <button class="btn ghost" id="btn-settings">设置</button>
+      <button class="btn primary" id="btn-export" disabled>导出</button>
+    </div>
+  </header>
+
+  <!-- ============ 录制页 ============ -->
+  <section class="view view-record active" id="view-record">
+    <div class="record-grid">
+      <div class="panel sources-panel">
+        <div class="panel-head">
+          <h2>选择录制画面</h2>
+          <div class="seg" id="source-tabs">
+            <button class="seg-btn active" data-type="screen">屏幕</button>
+            <button class="seg-btn" data-type="window">窗口</button>
+          </div>
+        </div>
+        <div class="source-list" id="source-list">
+          <div class="empty">正在扫描可录制画面…</div>
+        </div>
+        <div class="panel-foot">
+          <button class="btn ghost small" id="btn-refresh-sources">重新扫描</button>
+          <span class="muted small" id="source-count"></span>
+        </div>
+      </div>
+
+      <div class="panel setup-panel">
+        <div class="panel-head"><h2>录制设置</h2></div>
+        <div class="setup-body">
+          <div class="field">
+            <label>画布比例</label>
+            <div class="chips" id="rec-aspect">
+              <button class="chip active" data-v="16:9">16:9</button>
+              <button class="chip" data-v="4:3">4:3</button>
+              <button class="chip" data-v="1:1">1:1</button>
+              <button class="chip" data-v="9:16">9:16</button>
+            </div>
+          </div>
+          <div class="field">
+            <label>麦克风</label>
+            <select id="mic-select" class="select"><option value="">加载中…</option></select>
+          </div>
+          <div class="field">
+            <label>录制清晰度</label>
+            <div class="chips" id="rec-res">
+              <button class="chip active" data-v="1080">1080P</button>
+              <button class="chip" data-v="1440">2K</button>
+              <button class="chip" data-v="2160">4K</button>
+              <button class="chip" data-v="0">原画</button>
+            </div>
+            <p class="sub">1080P 体积小、2K 更清晰；以上限为准，不会超过屏幕本身分辨率。</p>
+          </div>
+          <div class="field row">
+            <div><label>系统声音</label><p class="sub">录制电脑播放的声音（Windows 回环）</p></div>
+            <label class="switch"><input type="checkbox" id="opt-sysaudio" checked /><i></i></label>
+          </div>
+          <div class="field row">
+            <div><label>摄像头</label><p class="sub">同时录制人像，编辑时可做成气泡</p></div>
+            <label class="switch"><input type="checkbox" id="opt-webcam" /><i></i></label>
+          </div>
+          <div class="field row">
+            <div><label>光标轨迹</label><p class="sub">驱动自动缩放与光标特效，必须开启</p></div>
+            <label class="switch"><input type="checkbox" checked disabled /><i></i></label>
+          </div>
+          <div class="field">
+            <label>倒计时</label>
+            <div class="chips" id="rec-countdown">
+              <button class="chip" data-v="0">关闭</button>
+              <button class="chip active" data-v="3">3 秒</button>
+              <button class="chip" data-v="5">5 秒</button>
+            </div>
+          </div>
+          <div class="divider"></div>
+          <p class="sub" style="margin:0">不清楚怎么录？点右上角 <b>?</b> 查看开录方式、快捷键和录制技巧。</p>
+        </div>
+        <div class="record-cta">
+          <button class="record-btn" id="btn-record"><i class="rec-dot"></i>开始录制</button>
+          <button class="btn ghost block" id="btn-import">导入已有视频</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 编辑页 ============ -->
+  <section class="view view-editor" id="view-editor">
+    <div class="editor">
+      <aside class="sidebar" id="sidebar">
+
+        <section class="acc open" data-acc="canvas">
+          <header class="acc-head"><span>画布与背景</span><i class="chev"></i></header>
+          <div class="acc-body">
+            <div class="field">
+              <label>比例</label>
+              <div class="chips" id="ed-aspect">
+                <button class="chip active" data-v="16:9">16:9</button>
+                <button class="chip" data-v="4:3">4:3</button>
+                <button class="chip" data-v="1:1">1:1</button>
+                <button class="chip" data-v="9:16">9:16</button>
+                <button class="chip" data-v="orig">原画</button>
+              </div>
+            </div>
+            <div class="field">
+              <label>背景</label>
+              <div class="swatches" id="bg-swatches"></div>
+              <div class="inline-row">
+                <label class="mini">纯色 <input type="color" id="bg-color" value="#12141a" /></label>
+                <label class="mini file-btn">上传图片<input type="file" id="bg-image" accept="image/*" hidden /></label>
+                <button class="btn ghost tiny" id="bg-clear">清除图片</button>
+              </div>
+            </div>
+            <div class="field slider-field">
+              <label>内边距 <b id="v-padding">6%</b></label>
+              <input type="range" id="s-padding" min="0" max="18" step="0.5" value="6" />
+            </div>
+            <div class="field slider-field">
+              <label>圆角 <b id="v-radius">18px</b></label>
+              <input type="range" id="s-radius" min="0" max="60" step="1" value="18" />
+            </div>
+            <div class="field row compact">
+              <label>投影</label>
+              <label class="switch"><input type="checkbox" id="t-shadow" checked /><i></i></label>
+            </div>
+            <div class="field row compact">
+              <label>描边</label>
+              <label class="switch"><input type="checkbox" id="t-inset" /><i></i></label>
+            </div>
+            <div class="field row compact">
+              <label>窗口标题栏</label>
+              <label class="switch"><input type="checkbox" id="t-chrome" /><i></i></label>
+            </div>
+          </div>
+        </section>
+
+        <section class="acc open" data-acc="zoom">
+          <header class="acc-head"><span>自动缩放</span><i class="chev"></i></header>
+          <div class="acc-body">
+            <div class="field row compact">
+              <label>启用自动缩放</label>
+              <label class="switch"><input type="checkbox" id="t-autozoom" checked /><i></i></label>
+            </div>
+            <div class="field slider-field">
+              <label>放大倍数 <b id="v-depth">1.6×</b></label>
+              <input type="range" id="s-depth" min="1.2" max="3" step="0.05" value="1.6" />
+            </div>
+            <div class="field slider-field">
+              <label>推拉时长 <b id="v-zdur">0.95s</b></label>
+              <input type="range" id="s-zdur" min="0.3" max="2" step="0.05" value="0.95" />
+            </div>
+            <div class="field row compact">
+              <label>镜头跟随光标</label>
+              <label class="switch"><input type="checkbox" id="t-follow" checked /><i></i></label>
+            </div>
+            <div class="field row compact">
+              <label>动态模糊</label>
+              <label class="switch"><input type="checkbox" id="t-mblur" checked /><i></i></label>
+            </div>
+            <div class="inline-row">
+              <button class="btn ghost tiny" id="btn-regen-zoom">重新生成缩放点</button>
+              <button class="btn ghost tiny" id="btn-clear-zoom">清空</button>
+            </div>
+            <p class="sub" id="zoom-count">0 个缩放点</p>
+          </div>
+        </section>
+
+        <section class="acc" data-acc="cursor">
+          <header class="acc-head"><span>光标</span><i class="chev"></i></header>
+          <div class="acc-body">
+            <div class="field">
+              <label>样式</label>
+              <div class="chips" id="ed-cursor-style">
+                <button class="chip active" data-v="arrow">箭头</button>
+                <button class="chip" data-v="halo">箭头+光圈</button>
+                <button class="chip" data-v="dot">圆点</button>
+                <button class="chip" data-v="none">隐藏</button>
+              </div>
+            </div>
+            <div class="field slider-field">
+              <label>大小 <b id="v-csize">1.15×</b></label>
+              <input type="range" id="s-csize" min="0.6" max="2.2" step="0.05" value="1.15" />
+            </div>
+            <div class="field">
+              <label>点击特效</label>
+              <div class="chips" id="ed-click-fx">
+                <button class="chip active" data-v="ripple">波纹</button>
+                <button class="chip" data-v="pop">聚光爆闪</button>
+                <button class="chip" data-v="none">无</button>
+              </div>
+            </div>
+            <div class="field row compact">
+              <label>静止时淡出</label>
+              <label class="switch"><input type="checkbox" id="t-idlehide" checked /><i></i></label>
+            </div>
+            <div class="field row compact">
+              <label>平滑轨迹</label>
+              <label class="switch"><input type="checkbox" id="t-smooth" checked /><i></i></label>
+            </div>
+          </div>
+        </section>
+
+        <section class="acc" data-acc="webcam">
+          <header class="acc-head"><span>摄像头气泡</span><i class="chev"></i></header>
+          <div class="acc-body">
+            <div class="field row compact">
+              <label>显示摄像头</label>
+              <label class="switch"><input type="checkbox" id="t-webcam" checked /><i></i></label>
+            </div>
+            <p class="sub" id="webcam-hint">本次录制没有人像素材，可重新录制时勾选摄像头。</p>
+            <div class="field">
+              <label>形状</label>
+              <div class="chips" id="ed-cam-shape">
+                <button class="chip active" data-v="circle">正圆</button>
+                <button class="chip" data-v="square">圆角方</button>
+                <button class="chip" data-v="portrait">竖版 9:16</button>
+                <button class="chip" data-v="landscape">横版 16:9</button>
+              </div>
+            </div>
+            <div class="field">
+              <label>位置</label>
+              <div class="chips" id="ed-cam-layout">
+                <button class="chip active" data-v="br">右下</button>
+                <button class="chip" data-v="bl">左下</button>
+                <button class="chip" data-v="tr">右上</button>
+                <button class="chip" data-v="tl">左上</button>
+                <button class="chip" data-v="center">居中</button>
+              </div>
+              <p class="sub">也可以直接在预览画面上拖动摄像头，放到任意位置。</p>
+            </div>
+            <div class="field slider-field">
+              <label>大小 <b id="v-camsize">22%</b></label>
+              <input type="range" id="s-camsize" min="10" max="48" step="1" value="22" />
+            </div>
+            <div class="field slider-field">
+              <label>圆角 <b id="v-camradius">50%</b></label>
+              <input type="range" id="s-camradius" min="0" max="50" step="1" value="50" />
+            </div>
+            <div class="field row compact">
+              <label>镜像</label>
+              <label class="switch"><input type="checkbox" id="t-mirror" checked /><i></i></label>
+            </div>
+            <div class="field row compact">
+              <label>随缩放微缩</label>
+              <label class="switch"><input type="checkbox" id="t-shrink" checked /><i></i></label>
+            </div>
+          </div>
+        </section>
+
+        <section class="acc" data-acc="annot">
+          <header class="acc-head"><span>标注</span><i class="chev"></i></header>
+          <div class="acc-body">
+            <div class="ann-btns">
+              <button class="btn ghost tiny" data-ann="text">文字</button>
+              <button class="btn ghost tiny" data-ann="arrow">箭头</button>
+              <button class="btn ghost tiny" data-ann="spotlight">聚光灯</button>
+              <button class="btn ghost tiny" data-ann="blur">模糊遮挡</button>
+            </div>
+            <p class="sub">在预览画面上拖动可移动标注，出现的时段以当前播放位置为准（默认 3 秒）。</p>
+            <div class="ann-list" id="ann-list"></div>
+          </div>
+        </section>
+
+        <section class="acc" data-acc="audio">
+          <header class="acc-head"><span>声音</span><i class="chev"></i></header>
+          <div class="acc-body">
+            <div class="field row compact">
+              <label>人声增强</label>
+              <label class="switch"><input type="checkbox" id="t-enhance" checked /><i></i></label>
+            </div>
+            <div class="field row compact">
+              <label>响度均衡</label>
+              <label class="switch"><input type="checkbox" id="t-normalize" checked /><i></i></label>
+            </div>
+            <div class="field row compact">
+              <label>静音变速</label>
+              <label class="switch"><input type="checkbox" id="t-silence" checked /><i></i></label>
+            </div>
+            <div class="inline-row">
+              <button class="btn ghost tiny" id="btn-detect-silence">扫描静音段</button>
+              <span class="sub" id="silence-info">未扫描</span>
+            </div>
+          </div>
+        </section>
+
+        <section class="acc" data-acc="subs">
+          <header class="acc-head"><span>字幕</span><i class="chev"></i></header>
+          <div class="acc-body">
+            <div class="field row compact">
+              <label>烧录字幕</label>
+              <label class="switch"><input type="checkbox" id="t-subs" /><i></i></label>
+            </div>
+            <div class="inline-row">
+              <button class="btn ghost tiny" id="btn-ai-subs">AI 生成字幕</button>
+              <label class="btn ghost tiny file-btn">导入 SRT<input type="file" id="srt-file" accept=".srt,.vtt,.txt" hidden /></label>
+            </div>
+            <p class="sub" id="subs-info">需在「设置」里配置语音识别 API。</p>
+            <div class="field slider-field">
+              <label>字号 <b id="v-subsize">28</b></label>
+              <input type="range" id="s-subsize" min="18" max="54" step="1" value="28" />
+            </div>
+            <div class="field">
+              <label>位置</label>
+              <div class="chips" id="ed-subpos">
+                <button class="chip active" data-v="bottom">底部</button>
+                <button class="chip" data-v="center">居中</button>
+              </div>
+            </div>
+          </div>
+        </section>
+      </aside>
+
+      <div class="stage-col">
+        <div class="stage-top">
+          <div class="proj-name" id="proj-name">未命名项目</div>
+          <div class="proj-meta" id="proj-meta">—</div>
+          <div class="spacer"></div>
+          <button class="btn ghost tiny" id="btn-save-project">保存项目</button>
+          <button class="btn ghost tiny" id="btn-close-project">关闭项目</button>
+        </div>
+        <div class="stage" id="stage">
+          <canvas id="preview"></canvas>
+        </div>
+        <div class="playbar">
+          <button class="icon-btn" id="btn-play" title="播放/暂停">▶</button>
+          <span class="time" id="time-label">00:00.00 / 00:00.00</span>
+          <input class="scrub" type="range" id="scrub" min="0" max="1000" value="0" />
+          <button class="icon-btn small" id="btn-fit" title="适应窗口">⤢</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="timeline" id="timeline">
+      <div class="tl-head">
+        <div class="tl-title">时间轴</div>
+        <div class="tl-legend">
+          <span class="lg seg"></span>段落
+          <span class="lg zoom"></span>缩放
+          <span class="lg fx"></span>动效
+          <span class="lg ann"></span>标注
+        </div>
+        <div class="spacer"></div>
+        <button class="btn ghost tiny" id="btn-split" title="在播放头处把当前段落切成两段（Ctrl+B）">✂ 分割</button>
+        <button class="btn ghost tiny" id="btn-dup-seg" title="复制选中段落（Ctrl+D）">⧉ 复制</button>
+        <button class="btn ghost tiny" id="btn-del-seg" title="删除选中段落（Delete）">🗑 删除</button>
+        <button class="btn ghost tiny" id="btn-add-zoom">＋ 缩放</button>
+        <button class="btn ghost tiny" id="btn-add-fx">＋ 动效</button>
+        <button class="btn ghost tiny" id="btn-undo">撤销</button>
+        <div class="tl-zoomctl">
+          <button class="tlz" id="tlz-out" title="缩短时间轴（看清全局）">−</button>
+          <button class="tlz-fac" id="tlz-fit" title="时间轴缩放到整段可见">适应</button>
+          <button class="tlz" id="tlz-in" title="拉长时间轴（精修）">＋</button>
+        </div>
+      </div>
+      <div class="tl-main-wrap">
+        <div class="tl-rail" id="tl-rail">
+          <div class="rail-cell rail-ruler"></div>
+          <div class="rail-cell" data-track="video" style="height:50px">
+            <span class="rail-name">视频</span>
+            <button class="rail-btn" data-act="video-hide" title="显示 / 隐藏画面">👁</button>
+            <button class="rail-btn mute" data-act="video-mute" title="静音整条视频轨">M</button>
+            <button class="rail-btn" data-act="video-lock" title="锁定视频轨（锁定后不能拖动/切分）">🔓</button>
+          </div>
+          <div class="rail-cell" data-track="zoom" style="height:32px">
+            <span class="rail-name">缩放</span>
+            <button class="rail-btn" data-act="zoom-hide" title="关闭 / 开启自动缩放">👁</button>
+            <button class="rail-btn" data-act="zoom-lock" title="锁定缩放轨">🔓</button>
+          </div>
+          <div class="rail-cell" data-track="fx" style="height:30px">
+            <span class="rail-name">动效</span>
+            <button class="rail-btn" data-act="fx-hide" title="关闭 / 开启点击动效">👁</button>
+            <button class="rail-btn" data-act="fx-lock" title="锁定动效轨">🔓</button>
+          </div>
+        </div>
+        <div class="tl-scroll" id="tl-scroll">
+        <div class="tl-inner" id="tl-inner">
+          <div class="tl-ruler" id="tl-ruler"></div>
+          <div class="tl-track tl-track-main" id="tl-main">
+            <div class="tl-overlay" id="tl-segs"></div>
+          </div>
+          <div class="tl-track tl-track-zoom" id="tl-zoom"></div>
+          <div class="tl-track tl-track-fx" id="tl-fx"></div>
+          <div class="tl-playhead" id="tl-playhead"><i class="ph-hit"></i><i class="ph-grip" title="拖动我 … 移动播放头"></i></div>
+        </div>
+        </div>
+      </div>
+      <div class="tl-menu" id="tl-menu"></div>
+    </div>
+  </section>
+
+  <!-- ============ 浮动录制 HUD ============ -->
+  <div class="hud hidden" id="hud">
+    <div class="hud-inner">
+      <span class="hud-dot"></span>
+      <span class="hud-time" id="hud-time">00:00</span>
+      <span class="hud-hint">Ctrl+Shift+F9 停止</span>
+      <button class="btn danger small" id="btn-stop">停止录制</button>
+    </div>
+  </div>
+
+  <!-- ============ 倒计时 ============ -->
+  <div class="countdown hidden" id="countdown"><span id="countdown-num">3</span></div>
+
+  <!-- ============ 弹窗：设置 / 项目 / 导出 ============ -->
+  <div class="modal-mask hidden" id="modal-mask">
+    <div class="modal" id="modal">
+      <header class="modal-head"><h3 id="modal-title">设置</h3><button class="icon-btn" id="modal-close">✕</button></header>
+      <div class="modal-body" id="modal-body"></div>
+      <footer class="modal-foot" id="modal-foot"></footer>
+    </div>
+  </div>
+
+  <div class="toast hidden" id="toast"></div>
+</div>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>

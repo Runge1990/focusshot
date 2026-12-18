@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta http-equiv="Content-Security-Policy"
+      content="default-src 'self' data:; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self';" />
+<title>选择录制区域</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: transparent;
+    font-family: "HarmonyOS Sans SC", "Microsoft YaHei UI", system-ui, sans-serif; user-select: none; cursor: crosshair; }
+  #shot { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: fill; -webkit-user-drag: none; }
+  #dim { position: fixed; inset: 0; background: rgba(3, 5, 9, .58); }
+  #sel {
+    position: fixed; display: none;
+    border: 2px solid #6096ff;
+    box-shadow: 0 0 0 100vmax rgba(3, 5, 9, .62),
+                0 0 26px 3px rgba(80, 140, 255, .55),
+                0 0 0 1px rgba(255,255,255,.35) inset;
+    background: transparent;
+  }
+  #sel .badge {
+    position: absolute; left: 0; top: -30px; height: 22px; line-height: 22px;
+    padding: 0 9px; border-radius: 6px; background: #4f8cff; color: #fff;
+    font-size: 11.5px; font-weight: 600; letter-spacing: .3px;
+    box-shadow: 0 4px 12px rgba(0,0,0,.4); white-space: nowrap;
+  }
+  #sel .ants { position: absolute; inset: 0; pointer-events: none; }
+  #sel .ants i { position: absolute; display: block; }
+  #sel .ants i.h {
+    left: 0; right: 0; height: 2.5px;
+    background-image: repeating-linear-gradient(90deg, #ffffff 0 9px, rgba(255,255,255,0) 9px 18px);
+    animation: antsx .48s linear infinite;
+  }
+  #sel .ants i.t { top: -1px; }
+  #sel .ants i.b { bottom: -1px; animation-direction: reverse; }
+  #sel .ants i.v {
+    top: 0; bottom: 0; width: 2.5px;
+    background-image: repeating-linear-gradient(180deg, #ffffff 0 9px, rgba(255,255,255,0) 9px 18px);
+    animation: antsy .48s linear infinite;
+  }
+  #sel .ants i.l { left: -1px; }
+  #sel .ants i.r { right: -1px; animation-direction: reverse; }
+  @keyframes antsx { from { background-position: 0 0; } to { background-position: 18px 0; } }
+  @keyframes antsy { from { background-position: 0 0; } to { background-position: 0 18px; } }
+  #sel .corner {
+    position: absolute; width: 16px; height: 16px; border: 3px solid #ffffff; border-radius: 3px;
+    box-shadow: 0 0 8px rgba(0,0,0,.55);
+  }
+  #sel .c1 { left: -3px; top: -3px; border-right: 0; border-bottom: 0; }
+  #sel .c2 { right: -3px; top: -3px; border-left: 0; border-bottom: 0; }
+  #sel .c3 { left: -3px; bottom: -3px; border-right: 0; border-top: 0; }
+  #sel .c4 { right: -3px; bottom: -3px; border-left: 0; border-top: 0; }
+  #sel .dim-line { position: absolute; background: rgba(255,255,255,.16); }
+  #sel .dl-h { left: 0; right: 0; top: 50%; height: 1px; }
+  #sel .dl-v { top: 0; bottom: 0; left: 50%; width: 1px; }
+  #hint {
+    position: fixed; top: 26px; left: 50%; transform: translateX(-50%);
+    background: rgba(14, 16, 22, .92); color: #e9ecf3; font-size: 13px;
+    padding: 10px 18px; border-radius: 10px; border: 1px solid #2c3242;
+    box-shadow: 0 10px 30px rgba(0,0,0,.5); cursor: default;
+  }
+  #hint b { color: #7fb0ff; }
+  #bar {
+    position: fixed; left: 50%; bottom: 46px; transform: translateX(-50%);
+    display: none; align-items: center; gap: 10px; cursor: default;
+    background: rgba(14, 16, 22, .95); border: 1px solid #2c3242; border-radius: 13px;
+    padding: 10px 12px; box-shadow: 0 16px 40px rgba(0,0,0,.55);
+  }
+  #size { font-size: 12px; color: #98a0b4; min-width: 92px; font-variant-numeric: tabular-nums; }
+  button {
+    border: 1px solid #333a4b; background: #1a1e27; color: #e9ecf3; font-size: 12.5px;
+    padding: 8px 14px; border-radius: 9px; cursor: pointer; font-family: inherit;
+  }
+  button:hover { background: #242a36; }
+  button.primary { background: linear-gradient(135deg, #6c5ce7, #4f8cff); border-color: transparent; font-weight: 600; }
+  button.primary:disabled { opacity: .4; cursor: not-allowed; }
+</style>
+</head>
+<body>
+  <img id="shot" alt="" />
+  <div id="dim"></div>
+  <div id="sel">
+    <span class="badge" id="badge">0 × 0</span>
+    <span class="ants"><i class="h t"></i><i class="h b"></i><i class="v l"></i><i class="v r"></i></span>
+    <span class="dim-line dl-h"></span><span class="dim-line dl-v"></span>
+    <i class="corner c1"></i><i class="corner c2"></i><i class="corner c3"></i><i class="corner c4"></i>
+  </div>
+  <div id="hint">拖动鼠标框选要录制的区域 · <b>Enter</b> 录制整个屏幕 · <b>Esc</b> 取消</div>
+  <div id="bar">
+    <span id="size">—</span>
+    <button id="full">整个屏幕</button>
+    <button id="ok" class="primary" disabled>开始录制</button>
+    <button id="cancel">取消</button>
+  </div>
+  <script src="overlay.js"></script>
+</body>
+</html>

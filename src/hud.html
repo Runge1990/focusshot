@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta http-equiv="Content-Security-Policy"
+      content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self';" />
+<title>录制中</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: transparent; overflow: hidden;
+    font-family: "HarmonyOS Sans SC", "Microsoft YaHei UI", system-ui, sans-serif; user-select: none; }
+  #bar {
+    height: 100%; display: flex; align-items: center; gap: 10px; padding: 0 12px 0 14px;
+    background: rgba(12, 14, 20, .95); border: 1px solid #2b3242; border-radius: 15px;
+    -webkit-app-region: drag; box-shadow: 0 14px 36px rgba(0,0,0,.55);
+  }
+  #dot { width: 9px; height: 9px; border-radius: 50%; background: #ff4d5e; box-shadow: 0 0 10px #ff4d5e;
+    animation: pulse 1.4s infinite ease-in-out; flex: none; }
+  @keyframes pulse { 0%,100% { opacity: 1 } 50% { opacity: .3 } }
+  #time { font-size: 15px; font-weight: 650; color: #f2f5fa; font-variant-numeric: tabular-nums; letter-spacing: .4px; }
+  #tip { font-size: 11px; color: #7d869c; margin-left: -2px; }
+  .sp { flex: 1; }
+  button {
+    -webkit-app-region: no-drag; border: 1px solid #333a4b; background: #1a1e27; color: #e9ecf3;
+    font-size: 12px; padding: 7px 12px; border-radius: 9px; cursor: pointer; font-family: inherit; white-space: nowrap;
+  }
+  button:hover { background: #242a36; }
+  #stop { background: linear-gradient(135deg, #ff5364, #e8344a); border-color: transparent; font-weight: 650; color: #fff; }
+  #stop:hover { filter: brightness(1.08); }
+</style>
+</head>
+<body>
+  <div id="bar">
+    <i id="dot"></i>
+    <span id="time">00:00</span>
+    <span id="tip">录制中</span>
+    <span class="sp"></span>
+    <button id="stop">停止</button>
+    <button id="cancel">取消</button>
+  </div>
+  <script src="hud.js"></script>
+</body>
+</html>

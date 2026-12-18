@@ -1,0 +1,26 @@
+# 依赖
+node_modules/
+
+# 打包产物
+dist/
+*.blockmap
+
+# 日志
+*.log
+run.err.log
+run.out.log
+
+# 调试截图与脚本（开发用，不进仓库）
+shots/
+tools/
+
+# 图标大图源文件（仅本地重新生成 ico/png 时使用）
+build/icon-src.png
+
+# 根目录遗留副本
+/icon.png
+
+# 系统垃圾
+.DS_Store
+Thumbs.db
+desktop.ini
