@@ -31,7 +31,7 @@ const S = {
   undo: [],
   settings: { ai: { baseUrl: 'https://api.siliconflow.cn/v1', apiKey: '', model: 'FunAudioLLM/SenseVoiceSmall' } },
   exporting: false,
-  phone: { serial: null, recordPath: null, mirroring: false, importing: false, maxSize: 1080, fps: 30, bitrate: 8000000, devices: [] }
+  phone: { serial: null, recordPath: null, mirroring: false, importing: false, maxSize: 0, fps: 30, bitrate: 8000000, devices: [] }
 };
 
 // 调试/自动化入口（页面一加载就可用）
@@ -397,12 +397,16 @@ async function importPhoneRecording(recordPath) {
     const url = URL.createObjectURL(blob);
     v.src = url; v.muted = true;
     const meta = await new Promise((resolve) => {
-      v.onloadedmetadata = () => resolve(true);
-      v.onerror = () => resolve(false);
+      let done = false;
+      const finish = (ok) => { if (!done) { done = true; resolve(ok); } };
+      v.onloadedmetadata = () => finish(true);
+      v.onerror = () => finish(false);
+      setTimeout(() => finish(v.videoWidth > 0), 1500);
     });
     if (!meta) { toast('成片无法解码，请用数据线重新录制'); return; }
     let dur = v.duration;
     if (!isFinite(dur)) { v.currentTime = 1e6; await new Promise((r) => setTimeout(r, 300)); dur = v.duration || 0; v.currentTime = 0; }
+    if (!isFinite(dur) || dur <= 0) dur = 10;
     openEditor({
       screenBlob: blob,
       camBlob: null,
@@ -410,6 +414,7 @@ async function importPhoneRecording(recordPath) {
       duration: dur,
       width: v.videoWidth || 1080,
       height: v.videoHeight || 1920,
+      keepAspect: true,
       name: '手机录屏 ' + new Date().toLocaleString('zh-CN', { hour12: false }).replace(/[/:]/g, '-')
     });
   } catch (e) {
@@ -545,7 +550,7 @@ async function cancelRecording() {
 }
 
 /* ================= 编辑器 ================= */
-async function openEditor({ screenBlob, camBlob, cursor, duration, width, height, name, cursorBaked = false }) {
+async function openEditor({ screenBlob, camBlob, cursor, duration, width, height, name, cursorBaked = false, keepAspect = false }) {
   const p = createProject({
     name: name || '未命名项目',
     duration,
@@ -556,7 +561,8 @@ async function openEditor({ screenBlob, camBlob, cursor, duration, width, height
     cursorBaked,
     hasWebcam: !!camBlob
   });
-  p.style.aspect = S.recAspect || '16:9';
+  // 手机竖屏等非横屏素材：按源片原生比例建画布，避免被横屏比例拉伸
+  p.style.aspect = keepAspect ? 'orig' : (S.recAspect || '16:9');
   p.trim.out = duration;
   ensureSegments(p);
   p.clicks = inferClicks(p);
@@ -596,8 +602,11 @@ async function setupVideos() {
     v.playsInline = true;
     v.preload = 'auto';
     await new Promise((res) => {
-      v.onloadedmetadata = res;
-      v.onerror = () => res();
+      let done = false;
+      const finish = () => { if (!done) { done = true; res(); } };
+      v.onloadedmetadata = finish;
+      v.onerror = finish;
+      setTimeout(finish, 1500);
     });
     if (!isFinite(v.duration)) {
       v.currentTime = 1e7;

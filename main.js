@@ -56,6 +56,14 @@ function runAdb(args, timeoutMs = 15000) {
   });
 }
 
+function execFileAsync(cmd, args, opts = {}) {
+  return new Promise((resolve) => {
+    execFile(cmd, args, { windowsHide: true, ...opts }, (err, stdout, stderr) => {
+      resolve({ err, stdout: stdout || '', stderr: stderr || '' });
+    });
+  });
+}
+
 function parseAdbDevices(text) {
   const out = [];
   for (const raw of String(text || '').split(/\r?\n/)) {
@@ -145,12 +153,19 @@ ipcMain.handle('phone:stop', async () => {
   const child = mirrorChild;
   const recordPath = mirrorRecordPath;
   if (!child) return { recordPath: mirrorRecordPath };
-  const closed = new Promise((resolve) => {
-    const t = setTimeout(() => resolve(false), 2000);
+  const waitClose = (ms) => new Promise((resolve) => {
+    const t = setTimeout(() => resolve(false), ms);
     child.on('close', () => { clearTimeout(t); resolve(true); });
   });
+  // 1) 先尝试 stdin 退出指令
   try { if (child.stdin && child.stdin.writable) child.stdin.write('q'); } catch (e) { /* 忽略 */ }
-  const graceful = await closed;
+  let graceful = await waitClose(1500);
+  // 2) 未退出则优雅关闭窗口（WM_CLOSE），让 scrcpy 写完容器索引
+  if (!graceful && child.pid) {
+    await execFileAsync('taskkill', ['/PID', String(child.pid)]);
+    graceful = await waitClose(2000);
+  }
+  // 3) 兜底强杀
   if (!graceful) { try { child.kill(); } catch (e) { /* 忽略 */ } }
   return { recordPath };
 });
