@@ -18,6 +18,7 @@
     </div>
     <nav class="tabs" id="tabs">
       <button class="tab active" data-view="record">录制</button>
+      <button class="tab" data-view="phone">手机录屏</button>
       <button class="tab" data-view="editor">编辑</button>
     </nav>
     <div class="top-actions">
@@ -100,6 +101,66 @@
         <div class="record-cta">
           <button class="record-btn" id="btn-record"><i class="rec-dot"></i>开始录制</button>
           <button class="btn ghost block" id="btn-import">导入已有视频</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 手机录屏页 ============ -->
+  <section class="view view-phone" id="view-phone">
+    <div class="record-grid">
+      <div class="panel sources-panel">
+        <div class="panel-head">
+          <h2>连接的安卓手机</h2>
+          <button class="btn ghost small" id="btn-phone-refresh">重新扫描</button>
+        </div>
+        <div class="source-list" id="phone-device-list">
+          <div class="empty">正在扫描设备…</div>
+        </div>
+        <div class="panel-foot">
+          <span class="muted small" id="phone-device-count"></span>
+        </div>
+      </div>
+
+      <div class="panel setup-panel">
+        <div class="panel-head"><h2>投屏录屏设置</h2></div>
+        <div class="setup-body">
+          <div class="field">
+            <label>画面清晰度（上限）</label>
+            <div class="chips" id="phone-size">
+              <button class="chip" data-v="720">720P</button>
+              <button class="chip active" data-v="1080">1080P</button>
+              <button class="chip" data-v="0">原画</button>
+            </div>
+          </div>
+          <div class="field">
+            <label>帧率</label>
+            <div class="chips" id="phone-fps">
+              <button class="chip active" data-v="30">30 FPS</button>
+              <button class="chip" data-v="60">60 FPS</button>
+            </div>
+          </div>
+          <div class="field">
+            <label>码率</label>
+            <select id="phone-bitrate" class="select">
+              <option value="4000000">4 Mbps（体积小）</option>
+              <option value="8000000" selected>8 Mbps（推荐）</option>
+              <option value="16000000">16 Mbps（高清）</option>
+            </select>
+          </div>
+          <div class="field row">
+            <div><label>保持手机常亮</label><p class="sub">投屏期间不自动锁屏</p></div>
+            <label class="switch"><input type="checkbox" id="phone-awake" checked /><i></i></label>
+          </div>
+          <div class="divider"></div>
+          <p class="sub" style="margin:0">
+            用数据线连接安卓手机并开启「USB 调试」；投屏窗口会独立弹出，点停止后成片自动进入编辑页。
+            iPhone 在 Windows 上无官方镜像通道，暂不支持。
+          </p>
+        </div>
+        <div class="record-cta">
+          <button class="record-btn" id="btn-phone-mirror"><i class="rec-dot"></i>开始投屏录屏</button>
+          <button class="btn danger block hidden" id="btn-phone-stop">停止并导入成片</button>
         </div>
       </div>
     </div>

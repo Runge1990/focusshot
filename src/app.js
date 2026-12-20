@@ -30,7 +30,8 @@ const S = {
   audio: { ctx: null, dest: null, chain: null, source: null },
   undo: [],
   settings: { ai: { baseUrl: 'https://api.siliconflow.cn/v1', apiKey: '', model: 'FunAudioLLM/SenseVoiceSmall' } },
-  exporting: false
+  exporting: false,
+  phone: { serial: null, recordPath: null, mirroring: false, maxSize: 1080, fps: 30, bitrate: 8000000, devices: [] }
 };
 
 // 调试/自动化入口（页面一加载就可用）
@@ -108,6 +109,7 @@ async function init() {
   bindPlayheadDrag();
   bindTop();
   bindDesktopCapture();
+  bindPhone();
   buildBgSwatches();
 
   await refreshSources();
@@ -135,10 +137,12 @@ function switchView(v) {
   S.view = v;
   $$('#tabs .tab').forEach((t) => t.classList.toggle('active', t.dataset.view === v));
   $('#view-record').classList.toggle('active', v === 'record');
+  $('#view-phone').classList.toggle('active', v === 'phone');
   $('#view-editor').classList.toggle('active', v === 'editor');
   $('#btn-export').disabled = !(v === 'editor' && S.project);
   if (v === 'editor') { resizePreview(); if (S.project) { renderTimeline(); keepPlayheadVisible(); } }
   if (v === 'record' && S.videos.screen) pause();
+  if (v === 'phone') refreshPhoneDevices();
 }
 
 /* ================= 录制页 ================= */
@@ -266,6 +270,133 @@ function pickImportFile() {
     };
   }
   importInput.click();
+}
+
+/* ================= 手机录屏（安卓） ================= */
+function escPhone(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+}
+
+async function refreshPhoneDevices() {
+  const list = $('#phone-device-list');
+  if (!list) return;
+  list.innerHTML = '<div class="empty">正在扫描设备…</div>';
+  try {
+    const res = await api.phone.list();
+    S.phone.devices = res.devices || [];
+    renderPhoneDevices();
+  } catch (e) {
+    list.innerHTML = `<div class="empty">扫描失败：${escPhone(e.message || e)}</div>`;
+  }
+}
+
+function renderPhoneDevices() {
+  const list = $('#phone-device-list');
+  if (!list) return;
+  const devices = S.phone.devices;
+  $('#phone-device-count').textContent = devices.length ? `${devices.length} 台设备` : '';
+  if (!devices.length) {
+    list.innerHTML = '<div class="empty">未检测到手机<br/>请用数据线连接安卓手机，并在开发者选项中开启 USB 调试</div>';
+    return;
+  }
+  list.innerHTML = '';
+  const stateText = { device: '已连接', unauthorized: '待授权', offline: '离线', recovery: '恢复模式', 'no permissions': '无权限' };
+  devices.forEach((d) => {
+    const active = S.phone.serial === d.serial;
+    const label = stateText[d.state] || d.state;
+    const card = document.createElement('div');
+    card.className = 'phone-card' + (active ? ' active' : '') + (d.authorized ? '' : ' disabled');
+    card.innerHTML = `
+      <div class="phone-thumb">📱</div>
+      <div class="phone-meta">
+        <div class="pname">${escPhone(d.model)}</div>
+        <div class="pmeta">${escPhone(d.serial)} · ${escPhone(label)}</div>
+      </div>
+      <span class="phone-badge ${d.authorized ? 'ok' : 'warn'}">${d.authorized ? '可用' : escPhone(label)}</span>`;
+    if (d.authorized) card.onclick = () => { S.phone.serial = d.serial; renderPhoneDevices(); };
+    list.appendChild(card);
+  });
+}
+
+function bindPhone() {
+  $('#btn-phone-refresh').onclick = refreshPhoneDevices;
+  $$('#phone-size .chip').forEach((c) => {
+    c.onclick = () => {
+      S.phone.maxSize = Number(c.dataset.v);
+      $$('#phone-size .chip').forEach((x) => x.classList.toggle('active', x === c));
+    };
+  });
+  $$('#phone-fps .chip').forEach((c) => {
+    c.onclick = () => {
+      S.phone.fps = Number(c.dataset.v);
+      $$('#phone-fps .chip').forEach((x) => x.classList.toggle('active', x === c));
+    };
+  });
+  const br = $('#phone-bitrate');
+  if (br) br.onchange = () => { S.phone.bitrate = Number(br.value); };
+  $('#btn-phone-mirror').onclick = startPhoneMirror;
+  $('#btn-phone-stop').onclick = stopPhoneMirror;
+}
+
+async function startPhoneMirror() {
+  const p = S.phone;
+  if (p.mirroring) return;
+  if (!p.serial) { toast('请先在左侧选择一台已连接的手机'); return; }
+  const dev = p.devices.find((d) => d.serial === p.serial);
+  if (!dev || !dev.authorized) { toast('该设备尚未授权 USB 调试，请在手机上点「允许」后重新扫描'); return; }
+  try {
+    const res = await api.phone.mirror({
+      serial: p.serial,
+      maxSize: p.maxSize,
+      fps: p.fps,
+      bitrate: p.bitrate
+    });
+    p.mirroring = true;
+    p.recordPath = res.recordPath;
+    $('#btn-phone-mirror').classList.add('hidden');
+    $('#btn-phone-stop').classList.remove('hidden');
+    toast('已开始投屏，停止后成片自动导入');
+  } catch (e) {
+    console.error(e);
+    toast('投屏失败：' + (e.message || e));
+    refreshPhoneDevices();
+  }
+}
+
+async function stopPhoneMirror() {
+  const p = S.phone;
+  if (!p.mirroring) return;
+  const stopBtn = $('#btn-phone-stop');
+  if (stopBtn) stopBtn.disabled = true;
+  const res = await api.phone.stop();
+  p.mirroring = false;
+  $('#btn-phone-mirror').classList.remove('hidden');
+  $('#btn-phone-stop').classList.add('hidden');
+  if (stopBtn) stopBtn.disabled = false;
+  const recordPath = (res && res.recordPath) || p.recordPath;
+  if (!recordPath) { toast('未生成成片'); return; }
+  try {
+    const buf = await api.readFile(recordPath);
+    const blob = new Blob([buf], { type: 'video/mp4' });
+    const v = document.createElement('video');
+    const url = URL.createObjectURL(blob);
+    v.src = url; v.muted = true;
+    await new Promise((r) => { v.onloadedmetadata = r; v.onerror = r; });
+    let dur = v.duration;
+    if (!isFinite(dur)) { v.currentTime = 1e6; await new Promise((r) => setTimeout(r, 300)); dur = v.duration || 0; v.currentTime = 0; }
+    openEditor({
+      screenBlob: blob,
+      camBlob: null,
+      cursor: [],
+      duration: dur,
+      width: v.videoWidth || 1080,
+      height: v.videoHeight || 1920,
+      name: '手机录屏 ' + new Date().toLocaleString('zh-CN', { hour12: false }).replace(/[/:]/g, '-')
+    });
+  } catch (e) {
+    console.error(e);
+    toast('导入成片失败：' + (e.message || e));
+  }
 }
 
 function runCountdown(sec) {

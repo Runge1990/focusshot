@@ -627,3 +627,19 @@ input[type="range"]::-webkit-slider-thumb {
 .rail-name { flex: none; width: 28px; font-size: 9.5px; color: var(--muted-2); letter-spacing: .5px; }
 .rail-btn { width: 19px; height: 20px; font-size: 10px; }
 .tl-main-wrap .tl-scroll { padding-left: 8px; }
+
+/* 手机录屏设备卡片 */
+.phone-card {
+  display: flex; align-items: center; gap: 12px; padding: 12px 14px;
+  border: 1px solid var(--line-2); border-radius: 12px; background: #fff; cursor: pointer; transition: .16s;
+}
+.phone-card:hover { border-color: var(--violet-2); transform: translateY(-1px); box-shadow: 0 6px 18px rgba(108,92,231,.16); }
+.phone-card.active { border-color: var(--violet); box-shadow: 0 0 0 2px rgba(108,92,231,.18), var(--glow-violet); }
+.phone-card.disabled { cursor: not-allowed; opacity: .6; }
+.phone-thumb { width: 42px; height: 42px; border-radius: 11px; background: #ecebf8; display: grid; place-items: center; font-size: 22px; flex: none; }
+.phone-meta { flex: 1; min-width: 0; }
+.phone-meta .pname { font-size: 13px; font-weight: 600; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.phone-meta .pmeta { font-size: 11px; color: var(--muted); margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.phone-badge { flex: none; font-size: 11px; padding: 4px 10px; border-radius: 999px; }
+.phone-badge.ok { background: rgba(46,196,127,.13); color: #1f9d6b; }
+.phone-badge.warn { background: rgba(245,120,50,.14); color: #d96a2c; }

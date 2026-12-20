@@ -7,6 +7,7 @@ const { app, BrowserWindow, ipcMain, desktopCapturer, screen, dialog, shell, ses
 const path = require('path');
 const fs = require('fs');
 const fsp = require('fs/promises');
+const { execFile, spawn } = require('child_process');
 
 let win = null;
 let overlayWin = null;
@@ -24,6 +25,126 @@ function ensureDirs() {
   return { base, media, projects, exports: exports_ };
 }
 const DIRS = { get base() { return path.join(app.getPath('documents'), 'FocusShot'); } };
+
+/* ---------------- 安卓手机投屏录屏（内置便携 ADB / scrcpy） ---------------- */
+const engineDir = app.isPackaged
+  ? path.join(process.resourcesPath, 'app.asar.unpacked', 'tools', 'scrcpy')
+  : path.join(__dirname, 'tools', 'scrcpy');
+const adbPath = path.join(engineDir, 'adb.exe');
+const scrcpyPath = path.join(engineDir, 'scrcpy.exe');
+
+let mirrorChild = null;
+let mirrorRecordPath = null;
+
+function runAdb(args, timeoutMs = 15000) {
+  return new Promise((resolve) => {
+    if (!fs.existsSync(adbPath)) return resolve({ code: -1, stdout: '', stderr: '未内置 adb.exe' });
+    execFile(adbPath, args, { windowsHide: true, timeout: timeoutMs, maxBuffer: 1024 * 1024 * 4 }, (err, stdout, stderr) => {
+      resolve({ code: err && err.code != null ? err.code : 0, stdout: stdout || '', stderr: stderr || '' });
+    });
+  });
+}
+
+function parseAdbDevices(text) {
+  const out = [];
+  for (const raw of String(text || '').split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line || /^List of devices/.test(line)) continue;
+    const parts = line.split(/\s+/);
+    const serial = parts[0];
+    if (!serial) continue;
+    const state = parts[1] || 'unknown';
+    const meta = {};
+    for (const tok of parts.slice(2)) {
+      const idx = tok.indexOf(':');
+      if (idx > 0) meta[tok.slice(0, idx)] = tok.slice(idx + 1);
+    }
+    out.push({
+      serial,
+      state,
+      model: meta.model || meta.product || serial,
+      product: meta.product || '',
+      device: meta.device || '',
+      authorized: state === 'device'
+    });
+  }
+  return out;
+}
+
+ipcMain.handle('phone:info', async () => ({
+  available: fs.existsSync(scrcpyPath) && fs.existsSync(adbPath),
+  engineDir,
+  adbPath,
+  scrcpyPath
+}));
+
+ipcMain.handle('phone:list', async () => {
+  await runAdb(['start-server'], 10000).catch(() => {});
+  const r = await runAdb(['devices', '-l'], 15000);
+  return { devices: parseAdbDevices(r.stdout), adbError: r.stderr || '' };
+});
+
+ipcMain.handle('phone:mirror', async (e, payload) => {
+  if (mirrorChild) throw new Error('已有投屏任务在进行，请先停止');
+  if (!fs.existsSync(scrcpyPath)) throw new Error('未内置 scrcpy 引擎，无法投屏');
+  const d = ensureDirs();
+  const ts = new Date().toISOString().replace(/[:.]/g, '-');
+  const recordPath = path.join(d.media, `phone_${ts}.mp4`);
+
+  const args = [
+    '--serial', payload.serial,
+    `--record=${recordPath}`,
+    `--video-bit-rate=${payload.bitrate || 8000000}`,
+    `--max-fps=${payload.fps || 30}`,
+    '--stay-awake',
+    '--window-title=Runge Focusshot 投屏'
+  ];
+  if (Number(payload.maxSize) > 0) args.push(`--max-size=${payload.maxSize}`);
+
+  const child = spawn(scrcpyPath, args, {
+    cwd: engineDir,
+    windowsHide: false,
+    detached: false,
+    stdio: ['pipe', 'pipe', 'pipe']
+  });
+  mirrorChild = child;
+  mirrorRecordPath = recordPath;
+  let stderrBuf = '';
+  child.stderr.on('data', (b) => {
+    stderrBuf += b.toString();
+    if (stderrBuf.length > 4000) stderrBuf = stderrBuf.slice(-4000);
+  });
+  child.stdout.on('data', () => {});
+
+  // 短暂等待，捕捉启动即失败（未授权 / 未连接）
+  const closed = await new Promise((resolve) => {
+    const t = setTimeout(() => resolve(false), 2500);
+    child.on('close', () => { clearTimeout(t); resolve(true); });
+    child.on('error', (err) => { clearTimeout(t); stderrBuf += `\n${err.message}`; resolve(true); });
+  });
+  if (closed) {
+    mirrorChild = null;
+    mirrorRecordPath = null;
+    throw new Error('投屏启动失败：' + (stderrBuf.trim() || '设备未连接或未开启 USB 调试'));
+  }
+  return { pid: child.pid, recordPath };
+});
+
+ipcMain.handle('phone:stop', async () => {
+  const child = mirrorChild;
+  const recordPath = mirrorRecordPath;
+  if (!child) return { recordPath: mirrorRecordPath };
+  mirrorChild = null;
+  mirrorRecordPath = null;
+  const closed = new Promise((resolve) => {
+    const t = setTimeout(() => resolve(false), 2000);
+    child.on('close', () => { clearTimeout(t); resolve(true); });
+  });
+  try { if (child.stdin && child.stdin.writable) child.stdin.write('q'); } catch (e) { /* 忽略 */ }
+  const graceful = await closed;
+  if (!graceful) { try { child.kill(); } catch (e) { /* 忽略 */ } }
+  return { recordPath };
+});
 
 /* ---------------- 光标采样 ---------------- */
 let cursorTimer = null;
@@ -114,7 +235,7 @@ app.whenReady().then(() => {
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
 });
 
-app.on('window-all-closed', () => { stopCursor(); if (process.platform !== 'darwin') app.quit(); });
+app.on('window-all-closed', () => { stopCursor(); if (mirrorChild) { try { mirrorChild.kill(); } catch (e) {} } if (process.platform !== 'darwin') app.quit(); });
 
 /* ---------------- 录制区域选择浮层 ---------------- */
 function openOverlay({ bounds, snapshot }) {

@@ -28,10 +28,14 @@
       "main.js",
       "preload.js",
       "src/**/*",
+      "tools/scrcpy/**/*",
       "build/icon.png",
       "package.json"
     ],
     "asar": true,
+    "asarUnpack": [
+      "tools/scrcpy/**/*"
+    ],
     "compression": "normal",
     "electronDownload": {
       "isVerifyChecksum": false

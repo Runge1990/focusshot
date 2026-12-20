@@ -44,5 +44,13 @@ contextBridge.exposeInMainWorld('fsApi', {
   onRecAction: (cb) => ipcRenderer.on('rec:action', (_e, action) => cb(action)),
 
   // 全局快捷键
-  onHotkey: (cb) => ipcRenderer.on('hotkey', (_e, type) => cb(type))
+  onHotkey: (cb) => ipcRenderer.on('hotkey', (_e, type) => cb(type)),
+
+  // 安卓手机投屏录屏
+  phone: {
+    info: () => ipcRenderer.invoke('phone:info'),
+    list: () => ipcRenderer.invoke('phone:list'),
+    mirror: (payload) => ipcRenderer.invoke('phone:mirror', payload),
+    stop: () => ipcRenderer.invoke('phone:stop')
+  }
 });
