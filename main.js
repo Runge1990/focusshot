@@ -510,17 +510,18 @@ ipcMain.handle('dialog:chooseFolder', async () => {
   return res.filePaths[0];
 });
 
-ipcMain.handle('dialog:saveExport', async (e, { defaultName, filters, data, dir }) => {
+ipcMain.handle('dialog:saveExport', async (e, { defaultName, data, dir }) => {
   const d = ensureDirs();
   const targetDir = dir && fs.existsSync(dir) ? dir : d.exports;
-  const res = await dialog.showSaveDialog(win, {
-    title: '导出视频',
-    defaultPath: path.join(targetDir, defaultName || 'FocusShot.mp4'),
-    filters: filters || [{ name: '视频', extensions: ['mp4', 'webm'] }]
-  });
-  if (res.canceled || !res.filePath) return null;
-  if (data) await fsp.writeFile(res.filePath, Buffer.from(data));
-  return res.filePath;
+  fs.mkdirSync(targetDir, { recursive: true });
+  let name = defaultName || `FocusShot_${Date.now()}.mp4`;
+  let filePath = path.join(targetDir, name);
+  const ext = path.extname(name) || '.mp4';
+  const base = path.basename(name, ext);
+  let i = 2;
+  while (fs.existsSync(filePath)) { filePath = path.join(targetDir, `${base}-${i}${ext}`); i++; }
+  if (data) await fsp.writeFile(filePath, Buffer.from(data));
+  return filePath;
 });
 
 ipcMain.handle('shell:openPath', async (e, p) => {

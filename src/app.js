@@ -2466,7 +2466,7 @@ function openExport() {
         <button class="btn ghost small" id="ex-dir-reset" title="恢复默认导出目录">默认</button>
       </div>
     </div>
-    <p class="sub">导出为实时渲染，时长约等于成片长度。完成后会弹出保存对话框。</p>
+    <p class="sub">导出为实时渲染，时长约等于成片长度。完成后自动保存到所选文件夹，无需手动选择路径。</p>
     <div class="progress hidden" id="ex-progress"><i></i></div>
     <p class="sub" id="ex-status"></p>`;
   let fps = 60, res = '1080', fmt = mp4ok ? 'mp4' : 'webm', qf = 1;
@@ -2531,14 +2531,14 @@ function openExport() {
       });
       let ext = blob.type.includes('mp4') ? 'mp4' : 'webm';
       const data = await blob.arrayBuffer();
+      const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
       const saved = await api.saveExport({
-        defaultName: `${p.name || 'FocusShot'}_${size.w}x${size.h}.${ext}`,
-        filters: ext === 'mp4' ? [{ name: 'MP4 视频', extensions: ['mp4'] }] : [{ name: 'WebM 视频', extensions: ['webm'] }],
+        defaultName: `${p.name || 'FocusShot'}_${size.w}x${size.h}_${stamp}.${ext}`,
         data,
         dir: exportDir || undefined
       });
-      status.textContent = saved ? `已保存：${saved}` : '已取消保存';
-      if (saved) toast(ext === 'mp4' ? '导出完成（MP4）' : '导出完成（内核不支持 MP4，已存为 WebM）');
+      status.textContent = `已完成：${saved}`;
+      toast(ext === 'mp4' ? '导出完成（MP4）' : '导出完成（WebM）');
     } catch (e) {
       console.error(e);
       const detail = e && (e.stack || e.message) || String(e);
