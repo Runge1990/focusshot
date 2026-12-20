@@ -527,8 +527,11 @@ async function stopRecording() {
   $('#btn-record').disabled = false;
   await api.hideHud();
   await api.win.show();
+  const t0 = performance.now();
   const res = await recorder.stop();
+  try { api.writeLog(`recorder: stop finalized in ${(performance.now() - t0).toFixed(0)}ms`); } catch (e) {}
   if (!res) return;
+  const t1 = performance.now();
   const cursor = res.cursor.map((p) => ({ t: p.t, x: p.x, y: p.y }));
   openEditor({
     screenBlob: res.screenBlob,
@@ -540,6 +543,7 @@ async function stopRecording() {
     cursorBaked: !!res.cursorBaked,
     name: '录制 ' + new Date().toLocaleString('zh-CN', { hour12: false }).replace(/[/:]/g, '-')
   });
+  try { api.writeLog(`editor: openEditor dispatched in ${(performance.now() - t1).toFixed(0)}ms`); } catch (e) {}
 }
 
 async function cancelRecording() {
@@ -555,6 +559,7 @@ async function cancelRecording() {
 
 /* ================= 编辑器 ================= */
 async function openEditor({ screenBlob, camBlob, cursor, duration, width, height, name, cursorBaked = false, keepAspect = false }) {
+  const t0 = performance.now();
   const p = createProject({
     name: name || '未命名项目',
     duration,
@@ -579,6 +584,7 @@ async function openEditor({ screenBlob, camBlob, cursor, duration, width, height
   if ($('#tl-inner')) $('#tl-inner').style.width = '100%';
 
   await setupVideos();
+  try { api.writeLog(`editor: videos ready in ${(performance.now() - t0).toFixed(0)}ms dur=${duration} ${width}x${height}`); } catch (e) {}
   setupAudioGraph();
 
   const canvas = $('#preview');
@@ -2515,6 +2521,7 @@ function openExport() {
     try {
       const size = exportSizeFor(res, aspect, p.width, p.height);
       const audioTrack = S.audio.dest ? S.audio.dest.stream.getAudioTracks()[0] : null;
+      try { api.writeLog(`export:start size=${size.w}x${size.h} aspect=${aspect} src=${p.width}x${p.height} dur=${p.duration} segs=${S.segs.length} audio=${audioTrack ? 'live' : 'none'}`); } catch (e) {}
       const blob = await exportTimeline({
         project: p,
         segs: S.segs,

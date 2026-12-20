@@ -27,6 +27,10 @@ export function exportTimeline({ project, segs, videos, track, size, fps = 60, b
   return new Promise(async (resolve, reject) => {
     try {
       const canvas = document.createElement('canvas');
+      // 离屏画布挂到隐藏 DOM 节点，避免被合成器节流导致导出掉帧
+      canvas.style.cssText = `position:fixed;left:-99999px;top:0;pointer-events:none;opacity:0;width:${size.w}px;height:${size.h}px;`;
+      document.body.appendChild(canvas);
+      const detachCanvas = () => { try { canvas.remove(); } catch (e) {} };
       const renderer = new SceneRenderer(canvas);
       renderer.set(size);
       renderer.video = videos.screen;
@@ -80,6 +84,7 @@ export function exportTimeline({ project, segs, videos, track, size, fps = 60, b
         v.pause();
         if (cam) cam.pause();
         stream.getTracks().forEach((t) => { if (t.kind === 'video') t.stop(); });
+        detachCanvas();
       };
 
       rec.start(1000);
@@ -118,6 +123,7 @@ export function exportTimeline({ project, segs, videos, track, size, fps = 60, b
       raf = requestAnimationFrame(tick);
 
       const blob = await finished;
+      detachCanvas();
       resolve(blob);
     } catch (e) {
       reject(e);

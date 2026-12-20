@@ -223,6 +223,9 @@ function createWindow() {
   });
 
   win.loadFile(path.join(__dirname, 'src', 'index.html'));
+  win.webContents.on('console-message', (event, level, message) => {
+    logTrace(`renderer-console: ${message}`);
+  });
   win.once('ready-to-show', () => win.show());
   win.on('closed', () => { win = null; stopCursor(); });
 
@@ -493,12 +496,23 @@ ipcMain.handle('project:read', async (e, filePath) => {
   return JSON.parse(raw);
 });
 
-ipcMain.handle('app:writeLog', async (e, line) => {
+function logTrace(line) {
   try {
-    const d = ensureDirs();
     const stamp = new Date().toISOString();
-    await fsp.appendFile(path.join(d.base, 'error.log'), `[${stamp}] ${String(line)}\n`, 'utf8');
-  } catch (err) { /* 忽略日志写入失败 */ }
+    const msg = `[${stamp}] ${String(line)}\n`;
+    const bases = [
+      path.join(app.getPath('documents'), 'FocusShot'),
+      app.getPath('userData'),
+      app.getPath('exe').replace(/[^\\\/]+$/, '')
+    ];
+    for (const b of bases) {
+      try { fs.mkdirSync(b, { recursive: true }); fs.appendFileSync(path.join(b, 'error.log'), msg, 'utf8'); } catch (e) { /* 该目录不可写则跳过 */ }
+    }
+  } catch (e) { /* 日志失败不影响主流程 */ }
+}
+
+ipcMain.handle('app:writeLog', async (e, line) => {
+  logTrace(line);
 });
 
 ipcMain.handle('dialog:chooseFolder', async () => {
