@@ -2506,6 +2506,7 @@ function openExport() {
 
   const startBtn = mkBtn('开始导出', 'primary', async () => {
     if (S.exporting) return;
+    let exportDone = false;
     startBtn.disabled = true;
     const prog = wrap.querySelector('#ex-progress');
     const status = wrap.querySelector('#ex-status');
@@ -2539,6 +2540,9 @@ function openExport() {
       });
       status.textContent = `已完成：${saved}`;
       toast(ext === 'mp4' ? '导出完成（MP4）' : '导出完成（WebM）');
+      exportDone = true;
+      startBtn.textContent = '已完成';
+      startBtn.classList.add('done');
     } catch (e) {
       console.error(e);
       const detail = e && (e.stack || e.message) || String(e);
@@ -2547,7 +2551,11 @@ function openExport() {
       toast('导出失败：' + (e && e.message || e));
     } finally {
       S.exporting = false;
-      startBtn.disabled = false;
+      if (exportDone) {
+        startBtn.disabled = true;
+      } else {
+        startBtn.disabled = false;
+      }
     }
   });
 

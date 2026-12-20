@@ -136,6 +136,15 @@ kbd {
 }
 .btn.primary:hover { filter: brightness(1.06); box-shadow: 0 8px 22px rgba(108,92,231,.35); }
 .btn.primary:disabled { opacity: .4; box-shadow: none; cursor: not-allowed; }
+.btn.primary.done, .btn.done {
+  background: linear-gradient(150deg, #9d6bff 0%, #7c3aed 55%, #5b48e8 100%);
+  border-color: transparent; color: #fff; font-weight: 700; letter-spacing: .5px;
+  opacity: 1 !important; cursor: default;
+  box-shadow:
+    0 8px 22px rgba(124, 58, 237, .42),
+    0 2px 4px rgba(58, 44, 150, .22),
+    inset 0 1px 0 rgba(255, 255, 255, .45);
+}
 .btn.small { padding: 6px 12px; font-size: 12px; }
 .btn.tiny { padding: 5px 10px; font-size: 11.5px; border-radius: 8px; }
 .btn.block { width: 100%; justify-content: center; }
