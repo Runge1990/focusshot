@@ -29,7 +29,7 @@ const S = {
   bgImage: null,
   audio: { ctx: null, dest: null, chain: null, source: null },
   undo: [],
-  settings: { ai: { baseUrl: 'https://api.siliconflow.cn/v1', apiKey: '', model: 'FunAudioLLM/SenseVoiceSmall' } },
+  settings: { ai: { baseUrl: 'https://api.siliconflow.cn/v1', apiKey: '', model: 'FunAudioLLM/SenseVoiceSmall' }, exportDir: '' },
   exporting: false,
   phone: { serial: null, recordPath: null, mirroring: false, importing: false, maxSize: 0, fps: 30, bitrate: 8000000, devices: [] }
 };
@@ -118,9 +118,13 @@ async function init() {
   // 主循环（统一驱动编辑器刷新）
   editorLoop = requestAnimationFrame(loop);
 
-  window.addEventListener('error', (e) => {
-    console.error(e.error || e.message);
-  });
+  const logErr = (src, err) => {
+    const detail = err && (err.stack || err.message) || String(err);
+    console.error(detail);
+    try { api.writeLog(`${src}: ${detail}`); } catch (e) { /* 忽略 */ }
+  };
+  window.addEventListener('error', (e) => logErr('renderer-error', e.error || e.message));
+  window.addEventListener('unhandledrejection', (e) => logErr('renderer-rejection', e.reason));
 }
 
 function bindTabs() {
@@ -2455,6 +2459,13 @@ function openExport() {
         <button class="chip" data-v="1.6">超清</button>
       </div>
     </div>
+    <div class="field"><label>导出位置</label>
+      <div class="inline-row" style="gap:8px">
+        <input type="text" id="ex-dir" readonly style="flex:1;min-width:0" />
+        <button class="btn ghost small" id="ex-dir-browse">浏览…</button>
+        <button class="btn ghost small" id="ex-dir-reset" title="恢复默认导出目录">默认</button>
+      </div>
+    </div>
     <p class="sub">导出为实时渲染，时长约等于成片长度。完成后会弹出保存对话框。</p>
     <div class="progress hidden" id="ex-progress"><i></i></div>
     <p class="sub" id="ex-status"></p>`;
@@ -2480,6 +2491,18 @@ function openExport() {
   pick('#ex-fps', 'v', (v) => { fps = Number(v); });
   pick('#ex-q', 'v', (v) => { qf = Number(v); refreshBit(); });
   refreshBit();
+
+  let exportDir = S.settings.exportDir || '';
+  const dirInput = wrap.querySelector('#ex-dir');
+  const renderDir = () => { dirInput.value = exportDir || '默认：文档/FocusShot/exports'; };
+  renderDir();
+  wrap.querySelector('#ex-dir-browse').onclick = async () => {
+    const dir = await api.chooseFolder();
+    if (dir) { exportDir = dir; S.settings.exportDir = dir; saveSettings(); renderDir(); }
+  };
+  wrap.querySelector('#ex-dir-reset').onclick = () => {
+    exportDir = ''; S.settings.exportDir = ''; saveSettings(); renderDir();
+  };
 
   const startBtn = mkBtn('开始导出', 'primary', async () => {
     if (S.exporting) return;
@@ -2511,14 +2534,17 @@ function openExport() {
       const saved = await api.saveExport({
         defaultName: `${p.name || 'FocusShot'}_${size.w}x${size.h}.${ext}`,
         filters: ext === 'mp4' ? [{ name: 'MP4 视频', extensions: ['mp4'] }] : [{ name: 'WebM 视频', extensions: ['webm'] }],
-        data
+        data,
+        dir: exportDir || undefined
       });
       status.textContent = saved ? `已保存：${saved}` : '已取消保存';
       if (saved) toast(ext === 'mp4' ? '导出完成（MP4）' : '导出完成（内核不支持 MP4，已存为 WebM）');
     } catch (e) {
       console.error(e);
-      status.textContent = '导出失败：' + e.message;
-      toast('导出失败：' + e.message);
+      const detail = e && (e.stack || e.message) || String(e);
+      try { api.writeLog(`export: ${detail}`); } catch (err) { /* 忽略 */ }
+      status.textContent = '导出失败：' + (e && e.message || e);
+      toast('导出失败：' + (e && e.message || e));
     } finally {
       S.exporting = false;
       startBtn.disabled = false;

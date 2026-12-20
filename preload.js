@@ -15,11 +15,13 @@ contextBridge.exposeInMainWorld('fsApi', {
   },
 
   writeFile: (payload) => ipcRenderer.invoke('file:write', payload),
+  writeLog: (line) => ipcRenderer.invoke('app:writeLog', line),
   readFile: (p) => ipcRenderer.invoke('file:read', p),
   deleteFile: (p) => ipcRenderer.invoke('file:delete', p),
   listProjects: () => ipcRenderer.invoke('project:list'),
   readProject: (p) => ipcRenderer.invoke('project:read', p),
   saveExport: (payload) => ipcRenderer.invoke('dialog:saveExport', payload),
+  chooseFolder: () => ipcRenderer.invoke('dialog:chooseFolder'),
   openPath: (p) => ipcRenderer.invoke('shell:openPath', p),
 
   win: {

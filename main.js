@@ -493,11 +493,29 @@ ipcMain.handle('project:read', async (e, filePath) => {
   return JSON.parse(raw);
 });
 
-ipcMain.handle('dialog:saveExport', async (e, { defaultName, filters, data }) => {
+ipcMain.handle('app:writeLog', async (e, line) => {
+  try {
+    const d = ensureDirs();
+    const stamp = new Date().toISOString();
+    await fsp.appendFile(path.join(d.base, 'error.log'), `[${stamp}] ${String(line)}\n`, 'utf8');
+  } catch (err) { /* 忽略日志写入失败 */ }
+});
+
+ipcMain.handle('dialog:chooseFolder', async () => {
+  const res = await dialog.showOpenDialog(win, {
+    title: '选择导出文件夹',
+    properties: ['openDirectory', 'createDirectory']
+  });
+  if (res.canceled || !res.filePaths || !res.filePaths[0]) return null;
+  return res.filePaths[0];
+});
+
+ipcMain.handle('dialog:saveExport', async (e, { defaultName, filters, data, dir }) => {
   const d = ensureDirs();
+  const targetDir = dir && fs.existsSync(dir) ? dir : d.exports;
   const res = await dialog.showSaveDialog(win, {
     title: '导出视频',
-    defaultPath: path.join(d.exports, defaultName || 'FocusShot.mp4'),
+    defaultPath: path.join(targetDir, defaultName || 'FocusShot.mp4'),
     filters: filters || [{ name: '视频', extensions: ['mp4', 'webm'] }]
   });
   if (res.canceled || !res.filePath) return null;
