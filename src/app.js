@@ -31,7 +31,7 @@ const S = {
   undo: [],
   settings: { ai: { baseUrl: 'https://api.siliconflow.cn/v1', apiKey: '', model: 'FunAudioLLM/SenseVoiceSmall' } },
   exporting: false,
-  phone: { serial: null, recordPath: null, mirroring: false, maxSize: 1080, fps: 30, bitrate: 8000000, devices: [] }
+  phone: { serial: null, recordPath: null, mirroring: false, importing: false, maxSize: 1080, fps: 30, bitrate: 8000000, devices: [] }
 };
 
 // 调试/自动化入口（页面一加载就可用）
@@ -336,6 +336,8 @@ function bindPhone() {
   if (br) br.onchange = () => { S.phone.bitrate = Number(br.value); };
   $('#btn-phone-mirror').onclick = startPhoneMirror;
   $('#btn-phone-stop').onclick = stopPhoneMirror;
+  // 子进程无论被停止、关窗口还是断线退出，都由主进程回调导入成片
+  api.phone.onMirrorEnded(handleMirrorEnded);
 }
 
 async function startPhoneMirror() {
@@ -368,20 +370,37 @@ async function stopPhoneMirror() {
   if (!p.mirroring) return;
   const stopBtn = $('#btn-phone-stop');
   if (stopBtn) stopBtn.disabled = true;
-  const res = await api.phone.stop();
+  await api.phone.stop();
+  // 导入由 phone:mirror-ended 事件统一触发，覆盖按钮停止 / 关窗口 / 断线三种情况
+}
+
+function handleMirrorEnded(data) {
+  const p = S.phone;
   p.mirroring = false;
   $('#btn-phone-mirror').classList.remove('hidden');
   $('#btn-phone-stop').classList.add('hidden');
+  const stopBtn = $('#btn-phone-stop');
   if (stopBtn) stopBtn.disabled = false;
-  const recordPath = (res && res.recordPath) || p.recordPath;
-  if (!recordPath) { toast('未生成成片'); return; }
+  const recordPath = data && data.recordPath;
+  if (!recordPath) { toast('未生成成片（录制可能被中断）'); return; }
+  importPhoneRecording(recordPath);
+}
+
+async function importPhoneRecording(recordPath) {
+  const p = S.phone;
+  if (p.importing) return;
+  p.importing = true;
   try {
     const buf = await api.readFile(recordPath);
-    const blob = new Blob([buf], { type: 'video/mp4' });
+    const blob = new Blob([buf], { type: 'video/x-matroska' });
     const v = document.createElement('video');
     const url = URL.createObjectURL(blob);
     v.src = url; v.muted = true;
-    await new Promise((r) => { v.onloadedmetadata = r; v.onerror = r; });
+    const meta = await new Promise((resolve) => {
+      v.onloadedmetadata = () => resolve(true);
+      v.onerror = () => resolve(false);
+    });
+    if (!meta) { toast('成片无法解码，请用数据线重新录制'); return; }
     let dur = v.duration;
     if (!isFinite(dur)) { v.currentTime = 1e6; await new Promise((r) => setTimeout(r, 300)); dur = v.duration || 0; v.currentTime = 0; }
     openEditor({
@@ -396,6 +415,8 @@ async function stopPhoneMirror() {
   } catch (e) {
     console.error(e);
     toast('导入成片失败：' + (e.message || e));
+  } finally {
+    p.importing = false;
   }
 }
 

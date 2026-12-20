@@ -51,6 +51,11 @@ contextBridge.exposeInMainWorld('fsApi', {
     info: () => ipcRenderer.invoke('phone:info'),
     list: () => ipcRenderer.invoke('phone:list'),
     mirror: (payload) => ipcRenderer.invoke('phone:mirror', payload),
-    stop: () => ipcRenderer.invoke('phone:stop')
+    stop: () => ipcRenderer.invoke('phone:stop'),
+    onMirrorEnded: (cb) => {
+      const handler = (_e, data) => cb(data);
+      ipcRenderer.on('phone:mirror-ended', handler);
+      return () => ipcRenderer.removeListener('phone:mirror-ended', handler);
+    }
   }
 });

@@ -36,6 +36,17 @@ const scrcpyPath = path.join(engineDir, 'scrcpy.exe');
 let mirrorChild = null;
 let mirrorRecordPath = null;
 
+// 子进程无论被停止、关窗口还是断线退出，统一通知渲染层导入成片
+function onMirrorChildClosed() {
+  const recordPath = mirrorRecordPath;
+  mirrorChild = null;
+  mirrorRecordPath = null;
+  const exists = recordPath && fs.existsSync(recordPath);
+  if (win && !win.isDestroyed()) {
+    win.webContents.send('phone:mirror-ended', { recordPath: exists ? recordPath : null });
+  }
+}
+
 function runAdb(args, timeoutMs = 15000) {
   return new Promise((resolve) => {
     if (!fs.existsSync(adbPath)) return resolve({ code: -1, stdout: '', stderr: '未内置 adb.exe' });
@@ -89,11 +100,13 @@ ipcMain.handle('phone:mirror', async (e, payload) => {
   if (!fs.existsSync(scrcpyPath)) throw new Error('未内置 scrcpy 引擎，无法投屏');
   const d = ensureDirs();
   const ts = new Date().toISOString().replace(/[:.]/g, '-');
-  const recordPath = path.join(d.media, `phone_${ts}.mp4`);
+  // 用 MKV 容器录制：流为连续追加，进程被中断也能保留可解码帧，避免 MP4 缺 moov 导致整片损坏
+  const recordPath = path.join(d.media, `phone_${ts}.mkv`);
 
   const args = [
     '--serial', payload.serial,
     `--record=${recordPath}`,
+    '--record-format=mkv',
     `--video-bit-rate=${payload.bitrate || 8000000}`,
     `--max-fps=${payload.fps || 30}`,
     '--stay-awake',
@@ -115,16 +128,14 @@ ipcMain.handle('phone:mirror', async (e, payload) => {
     if (stderrBuf.length > 4000) stderrBuf = stderrBuf.slice(-4000);
   });
   child.stdout.on('data', () => {});
+  child.on('close', onMirrorChildClosed);
 
   // 短暂等待，捕捉启动即失败（未授权 / 未连接）
   const closed = await new Promise((resolve) => {
     const t = setTimeout(() => resolve(false), 2500);
-    child.on('close', () => { clearTimeout(t); resolve(true); });
     child.on('error', (err) => { clearTimeout(t); stderrBuf += `\n${err.message}`; resolve(true); });
   });
   if (closed) {
-    mirrorChild = null;
-    mirrorRecordPath = null;
     throw new Error('投屏启动失败：' + (stderrBuf.trim() || '设备未连接或未开启 USB 调试'));
   }
   return { pid: child.pid, recordPath };
@@ -134,8 +145,6 @@ ipcMain.handle('phone:stop', async () => {
   const child = mirrorChild;
   const recordPath = mirrorRecordPath;
   if (!child) return { recordPath: mirrorRecordPath };
-  mirrorChild = null;
-  mirrorRecordPath = null;
   const closed = new Promise((resolve) => {
     const t = setTimeout(() => resolve(false), 2000);
     child.on('close', () => { clearTimeout(t); resolve(true); });
