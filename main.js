@@ -1,6 +1,6 @@
 'use strict';
 /**
- * FocusShot 焦点录屏 — 主进程
+ * Runge Focusshot — 主进程
  * 纯 JS（无原生模块）：屏幕源枚举、系统光标采样、文件读写、系统音频回环。
  */
 const { app, BrowserWindow, ipcMain, desktopCapturer, screen, dialog, shell, session, globalShortcut } = require('electron');
@@ -64,7 +64,7 @@ function createWindow() {
     minWidth: 1120,
     minHeight: 700,
     backgroundColor: '#0a0b0e',
-    title: 'FocusShot 焦点录屏',
+    title: 'Runge Focusshot',
     icon: path.join(__dirname, 'build', 'icon.png'),
     autoHideMenuBar: true,
     show: false,
