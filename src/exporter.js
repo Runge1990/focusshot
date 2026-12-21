@@ -52,6 +52,14 @@ export function exportTimeline({ project, segs, videos, track, size, fps = 60, b
       // 预热两帧，避免首帧空白
       await new Promise((r) => setTimeout(r, 60));
 
+      // 源片真实时长（避免项目时长与实际解码时长不一致导致提前/延后收尾）
+      const srcDur = Number.isFinite(v.duration) ? v.duration : project.duration;
+      const realEnd = Math.min(last.end, srcDur);
+      try {
+        const api = window.fsApi;
+        if (api && api.writeLog) api.writeLog(`export:src srcDur=${srcDur.toFixed(2)} projDur=${project.duration.toFixed(2)} segs=${segs.length} total=${outputDuration(segs).toFixed(2)}`);
+      } catch (e) { /* 忽略日志失败 */ }
+
       const stream = canvas.captureStream(fps);
       if (audioTrack && audioTrack.readyState === 'live') {
         try { stream.addTrack(audioTrack.clone()); } catch (e) { /* ignore */ }
@@ -114,7 +122,8 @@ export function exportTimeline({ project, segs, videos, track, size, fps = 60, b
             return;
           }
         }
-        if (t >= last.end - 0.02) {
+        if (t >= realEnd - 0.02 || v.ended) {
+          if (onProgress) onProgress(1);
           setTimeout(stop, 220);
           return;
         }

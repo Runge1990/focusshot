@@ -224,7 +224,14 @@ function createWindow() {
 
   win.loadFile(path.join(__dirname, 'src', 'index.html'));
   win.webContents.on('console-message', (event, level, message) => {
-    logTrace(`renderer-console: ${message}`);
+    let msg = message;
+    if (typeof message !== 'string') {
+      try {
+        if (message && message.stack) msg = `${message.message || message.name} | ${message.stack}`;
+        else msg = JSON.stringify(message);
+      } catch (e) { msg = String(message); }
+    }
+    logTrace(`renderer-console[${level}]: ${msg}`);
   });
   win.once('ready-to-show', () => win.show());
   win.on('closed', () => { win = null; stopCursor(); });
@@ -420,12 +427,18 @@ ipcMain.handle('source:snapshot', async (e, payload) => {
 });
 
 ipcMain.handle('sources:list', async () => {  const displays = screen.getAllDisplays();
-  const sources = await desktopCapturer.getSources({
-    types: ['screen', 'window'],
-    thumbnailSize: { width: 640, height: 360 },
-    fetchWindowIcons: true
-  });
-  return sources.map((s) => {
+  let sources = [];
+  try {
+    sources = await desktopCapturer.getSources({
+      types: ['screen', 'window'],
+      thumbnailSize: { width: 640, height: 360 },
+      fetchWindowIcons: true
+    });
+  } catch (e) {
+    logTrace(`sources:list 枚举失败: ${e && e.message}`);
+    throw e;
+  }
+  const mapped = sources.map((s) => {
     const isScreen = s.id.startsWith('screen');
     const disp = isScreen && s.display_id
       ? displays.find((d) => String(d.id) === String(s.display_id))
@@ -441,6 +454,9 @@ ipcMain.handle('sources:list', async () => {  const displays = screen.getAllDisp
       scaleFactor: disp ? disp.scaleFactor : 1
     };
   });
+  const summary = mapped.map((m) => `${m.type}:${m.name}`).join(' | ');
+  logTrace(`sources:list 共 ${mapped.length} 个 [${summary}]`);
+  return mapped;
 });
 
 ipcMain.handle('capture:select', async (e, sourceId) => {
